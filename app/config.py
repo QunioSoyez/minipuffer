@@ -14,6 +14,7 @@ SETTINGS_FILE = CODE_DIR / "settings.json"
 
 COLORS = ("gold", "blue", "pink", "green")
 BRIGHTNESS_LEVELS = (10, 25, 50)
+ROTATE_CHOICES = (0, 1, 2, 4)      # hours between background changes, 0 = off
 
 # Seconds between automatic puffs: random within (min, max). None = never.
 AUTO_PUFF = {
@@ -28,6 +29,7 @@ DEFAULTS = {
     "auto_puff": "sometimes",    # off / sometimes / often
     "color": "gold",             # gold / blue / pink / green
     "pixel_shift_minutes": 10,   # burn-in guard: nudge the whole picture a few px this often (0 = off)
+    "rotate_hours": 2,           # burn-in guard: switch to the next background this often (0 = off)
 }
 
 
@@ -47,6 +49,8 @@ def _validate(s):
         s["pixel_shift_minutes"] = max(0.0, min(1440.0, float(s["pixel_shift_minutes"])))
     except (TypeError, ValueError):
         s["pixel_shift_minutes"] = DEFAULTS["pixel_shift_minutes"]
+    if s["rotate_hours"] not in ROTATE_CHOICES or isinstance(s["rotate_hours"], bool):
+        s["rotate_hours"] = DEFAULTS["rotate_hours"]
     return s
 
 

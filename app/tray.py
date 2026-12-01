@@ -2,18 +2,19 @@
 miniPuffer - system tray icon
 
 Right-click menu: Inflate / Deflate (toggle), Feed, Blow bubbles, Auto-puff, Color, Brightness,
-Reload background, Quit. Setting changes are saved to settings.json right away.
+Rotate backgrounds, Next background, Reload background, Quit. Setting changes are saved to settings.json right away.
 
 The tray runs on the main thread and never touches the screen or the scene itself:
 it calls on_action(kind) and the render loop (which owns COM7) applies it next frame.
-Kinds: "puff", "feed", "bubbles", "auto_puff", "color", "brightness", "background".
+Kinds: "puff", "feed", "bubbles", "auto_puff", "color", "brightness", "rotate_hours",
+"next_bg", "background".
 """
 
 import pystray
 from PIL import Image
 
 from app import config
-from app.config import AUTO_PUFF, BRIGHTNESS_LEVELS, COLORS
+from app.config import AUTO_PUFF, BRIGHTNESS_LEVELS, COLORS, ROTATE_CHOICES
 from app.sprites import ASSETS
 
 
@@ -54,6 +55,11 @@ class Tray:
                              checked=lambda item, v=lvl: self.settings["brightness"] == v, radio=True)
             for lvl in BRIGHTNESS_LEVELS
         ])
+        rotate = pystray.Menu(*[
+            pystray.MenuItem("Off" if h == 0 else f"Every {h} h", self._set("rotate_hours", h),
+                             checked=lambda item, v=h: self.settings["rotate_hours"] == v, radio=True)
+            for h in ROTATE_CHOICES
+        ])
         return pystray.Menu(
             pystray.MenuItem("Inflate / Deflate", self._act("puff"), default=True),
             pystray.MenuItem("Feed", self._act("feed")),
@@ -62,6 +68,8 @@ class Tray:
             pystray.MenuItem("Auto-puff", auto),
             pystray.MenuItem("Color", color),
             pystray.MenuItem("Brightness", brightness),
+            pystray.MenuItem("Rotate backgrounds", rotate),
+            pystray.MenuItem("Next background", self._act("next_bg")),
             pystray.MenuItem("Reload background", self._act("background")),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", self._quit),
@@ -100,7 +108,7 @@ if __name__ == "__main__":
     # Run from the code folder with:  ..\..\.venv\Scripts\python.exe -m app.tray
     s = config.load()
     t = Tray(s, on_action=lambda kind: print(f"action: {kind}  auto_puff={s['auto_puff']} color={s['color']} "
-                                             f"brightness={s['brightness']}"),
+                                             f"brightness={s['brightness']} rotate={s['rotate_hours']} h"),
              on_quit=lambda: print("quit"))
     print("Tray icon is up (check the hidden icons ^ arrow). Use the menu, then Quit.")
     t.run()

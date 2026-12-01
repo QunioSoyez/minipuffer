@@ -21,10 +21,11 @@
 - 🫧 **Blow bubbles** — bubbles drift up from the fish's mouth
 - 🎨 Fish colours: Gold, Blue, Pink, Green
 - 🖼️ Backgrounds: pick one of the samples in `bkgd-images/` (coral, pebbles, sand, stones) or use your own: copy it to `assets/background.jpg` and click **Reload background** (see `bkgd-images/how-to-change-bkgd.txt`)
-- 🔆 Brightness control, burn-in guard (tiny periodic pixel shift), auto-recovery if the screen is unplugged or stalls
+- 🔄 Burn-in guard for screens that stay on all day: switches to the next background every 2 hours (Off / 1 / 2 / 4 h) and shifts the picture a few pixels every 10 minutes
+- 🔆 Brightness control, auto-recovery if the screen is unplugged or stalls
 
 Everything is in the tray menu (right-click the puffer icon):
-**Inflate / Deflate · Feed · Blow bubbles · Auto-puff · Color · Brightness · Reload background · Quit**
+**Inflate / Deflate · Feed · Blow bubbles · Auto-puff · Color · Brightness · Rotate backgrounds · Next background · Reload background · Quit**
 
 ## Hardware
 
@@ -91,7 +92,8 @@ Saved to `settings.json` when you change something in the tray:
 | `brightness` | `25` | 10 / 25 / 50 % (max 50: these screens get hot) |
 | `auto_puff` | `sometimes` | `off`, `sometimes` (every 3–8 min), `often` (every 1–3 min) |
 | `color` | `gold` | `gold`, `blue`, `pink`, `green` |
-| `pixel_shift_minutes` | `10` | burn-in guard, `0` = off |
+| `pixel_shift_minutes` | `10` | burn-in guard: move the picture ±6 px this often, `0` = off |
+| `rotate_hours` | `2` | burn-in guard: next background this often (`0`, `1`, `2`, `4`; `0` = off). Cycles through `assets/background.jpg` + `bkgd-images/`, duplicates skipped |
 
 Swim speed, flake and bubble counts and puff timings are constants at the top of `app/scene.py`.
 
@@ -116,6 +118,7 @@ Writes an animated GIF to `..\working\`.
 | `app/scene.py` | Moves the fish, flakes and bubbles (no drawing) |
 | `app/render.py` | Keeps the full 480x320 picture and works out which rectangles changed |
 | `app/display.py` | Sends those rectangles to the screen; write timeout + auto-reset if the screen stalls |
+| `app/backgrounds.py` | Background rotation list and timer |
 | `app/sprites.py` | Loads the fish sprites (`assets/fish_0..3.png`), 2x pixel scaling, colour presets |
 | `app/tray.py` | Tray icon and menu |
 | `run.py` | Starts the 10 fps render loop and the tray |

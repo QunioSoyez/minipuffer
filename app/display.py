@@ -14,7 +14,8 @@ freezes. Every write gets WRITE_TIMEOUT; a stall raises ScreenStalled, which run
 catches to close the port, reset the screen and redraw.
 
 Burn-in guard: every `pixel_shift_minutes` the background moves to the next spot in a
-small +/-2 px pattern (shift_due() tells run.py when; the renderer does the moving).
++/-6 px pattern (shift_due() tells run.py when; the renderer does the moving).
+run.py also switches to the next background picture every few hours (app/backgrounds.py).
 
 Note: the upstream logger writes log.log to the current folder.
 """
@@ -28,8 +29,8 @@ import serial
 CODE_DIR = Path(__file__).resolve().parents[1]                     # ...\minipuffer\minipuffer
 UPSTREAM = CODE_DIR.parents[1] / "turing-smart-screen-python"      # ...\miniDisplay\turing-smart-screen-python
 
-SHIFT_PAD = 2
-SHIFT_PATTERN = [(0, 0), (2, 0), (2, 2), (0, 2), (-2, 2), (-2, 0), (-2, -2), (0, -2), (2, -2)]
+SHIFT_PAD = 6
+SHIFT_PATTERN = [(0, 0), (6, 0), (6, 6), (0, 6), (-6, 6), (-6, 0), (-6, -6), (0, -6), (6, -6)]
 
 WIDTH, HEIGHT = 480, 320
 WRITE_TIMEOUT = 5   # seconds a single serial write may take before we call the screen stalled

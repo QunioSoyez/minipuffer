@@ -45,23 +45,31 @@ def default_background(size=(480, 320)):
     return img
 
 
-def load_background(assets_dir, size=(480, 320), pad=0):
-    """Background image at size (+pad px on every side for the burn-in pixel shift)."""
+def load_picture(path, size=(480, 320), pad=0):
+    """One picture scaled to fill size (+pad px per side) and centre-cropped. None if unreadable."""
     full = (size[0] + 2 * pad, size[1] + 2 * pad)
+    try:
+        with Image.open(path) as im:
+            im = im.convert("RGBA")
+            flat = Image.new("RGBA", im.size, (0, 0, 0, 255))
+            flat.alpha_composite(im)
+            return ImageOps.fit(flat.convert("RGB"), full, Image.LANCZOS)
+    except Exception as e:  # corrupt / unreadable file
+        print(f"Could not read {Path(path).name} ({e}); skipping it.")
+        return None
+
+
+def load_background(assets_dir, size=(480, 320), pad=0):
+    """assets\\background.jpg (or .png) at size (+pad px on every side for the burn-in pixel shift).
+    Falls back to the built-in water + sand."""
     for name in ("background.jpg", "background.png"):
         path = Path(assets_dir) / name
-        if not path.exists():
-            continue
-        try:
-            with Image.open(path) as im:
-                im = im.convert("RGBA")
-                flat = Image.new("RGBA", im.size, (0, 0, 0, 255))
-                flat.alpha_composite(im)
-                return ImageOps.fit(flat.convert("RGB"), full, Image.LANCZOS)
-        except Exception as e:  # corrupt / unreadable file: use the built-in water
-            print(f"Could not read {path.name} ({e}); using the built-in background.")
+        if path.exists():
+            img = load_picture(path, size, pad)
+            if img is not None:
+                return img
             break
-    return default_background(full)
+    return default_background((size[0] + 2 * pad, size[1] + 2 * pad))
 
 
 def merge_rects(rects, width, height):

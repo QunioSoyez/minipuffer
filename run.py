@@ -41,7 +41,8 @@ import winerror                        # noqa: E402
 from app import config                 # noqa: E402
 from app.config import AUTO_PUFF       # noqa: E402
 from app.display import Screen, port_free, SHIFT_PAD, WIDTH, HEIGHT  # noqa: E402
-from app.render import Renderer, load_background      # noqa: E402
+from app.backgrounds import Backgrounds                # noqa: E402
+from app.render import Renderer                        # noqa: E402
 from app.scene import Scene            # noqa: E402
 from app.sprites import FishSprites, ASSETS           # noqa: E402
 from app.tray import Tray              # noqa: E402
@@ -60,7 +61,8 @@ class App:
         self.sprites = FishSprites(ASSETS, self.settings["color"])
         self.scene = Scene(WIDTH, HEIGHT, self.sprites.sizes(), self.sprites.mouth,
                            auto_puff=AUTO_PUFF[self.settings["auto_puff"]])
-        self.renderer = Renderer(load_background(ASSETS, pad=SHIFT_PAD), self.sprites, pad=SHIFT_PAD)
+        self.backgrounds = Backgrounds(pad=SHIFT_PAD, rotate_hours=self.settings["rotate_hours"])
+        self.renderer = Renderer(self.backgrounds.current(), self.sprites, pad=SHIFT_PAD)
 
     # called from the tray thread
     def on_action(self, kind):
@@ -85,8 +87,13 @@ class App:
         elif kind == "brightness":
             screen.set_brightness(self.settings["brightness"])
         elif kind == "background":
-            self.renderer.set_background(load_background(ASSETS, pad=SHIFT_PAD))
-            print("Background reloaded.")
+            self.renderer.set_background(self.backgrounds.reset())
+            print("Background reloaded (assets\\background.jpg).")
+        elif kind == "next_bg":
+            self.renderer.set_background(self.backgrounds.next())
+            print("Next background.")
+        elif kind == "rotate_hours":
+            self.backgrounds.set_interval(self.settings["rotate_hours"])
 
     # background thread: owns the serial port
     def loop(self):
@@ -113,6 +120,9 @@ class App:
                         self._apply(kind, screen)
                     if screen.shift_due():
                         self.renderer.set_shift(*screen.offset)
+                    if self.backgrounds.due():
+                        self.renderer.set_background(self.backgrounds.next())
+                        print(f"Background rotated ({time.strftime('%H:%M')}).")
 
                     self.scene.step(min(MAX_DT, start - last))
                     last = start
