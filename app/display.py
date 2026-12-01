@@ -144,13 +144,21 @@ if __name__ == "__main__":
     scr.open()
     scr.send(renderer.frame(scene))
     print("Sliding the fish for 15 s...")
-    frames, t0 = 0, time.perf_counter()
-    scene.fish.cx = 60
+    sends, send_time, t0 = 0, 0.0, time.perf_counter()
+    step = 0
     while time.perf_counter() - t0 < 15:
-        scene.fish.cx = 60 + (time.perf_counter() - t0) * 24      # ~360 px in 15 s
-        scr.send(renderer.frame(scene))
-        frames += 1
-    print(f"{frames} frames in 15 s = {frames / 15:.1f} fps")
+        scene.fish.cx = 60 + step * 2              # 2 px per frame, as fast as the screen takes it
+        if scene.fish.cx > 420:
+            step, scene.fish.cx = 0, 60
+        parts = renderer.frame(scene)
+        if parts:
+            s0 = time.perf_counter()
+            scr.send(parts)
+            send_time += time.perf_counter() - s0
+            sends += 1
+        step += 1
+    print(f"{sends} screen updates in 15 s = {sends / 15:.1f} updates/s, "
+          f"avg send {send_time / max(1, sends) * 1000:.0f} ms (app runs at 10/s = 100 ms budget)")
     scr.off()
     scr.close()
     print("Done.")
