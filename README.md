@@ -20,7 +20,7 @@
 - 🍤 **Feed** — flakes sink from the top and the fish swims over to eat them
 - 🫧 **Blow bubbles** — bubbles drift up from the fish's mouth
 - 🎨 Fish colours: Gold, Blue, Pink, Green
-- 🖼️ Your own background: drop in `assets/background.jpg` and click **Reload background**
+- 🖼️ Backgrounds: pick one of the samples in `bkgd-images/` (coral, pebbles, sand, stones) or use your own: copy it to `assets/background.jpg` and click **Reload background** (see `bkgd-images/how-to-change-bkgd.txt`)
 - 🔆 Brightness control, burn-in guard (tiny periodic pixel shift), auto-recovery if the screen is unplugged or stalls
 
 Everything is in the tray menu (right-click the puffer icon):
@@ -122,6 +122,12 @@ Writes an animated GIF to `..\working\`.
 | `tools/make_sprites.py` | Cut the sprites out of the original draft art |
 
 The fish sprites are plain PNGs (deflated → inflated, facing right), so they can be edited in any pixel-art tool.
+
+## License
+
+[MIT](LICENSE) — covers the code, the fish sprites and the sample background images in this repo.
+
+The display driver it uses, [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python), is a separate project under GPL-3.0 and is not included here.
 
 ## Credits
 
