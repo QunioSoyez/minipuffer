@@ -1,0 +1,73 @@
+"""
+miniPuffer - settings
+
+Defaults live here. Changes made from the tray are saved to settings.json (next to run.py).
+Anything missing or invalid in settings.json falls back to the default.
+"""
+
+import copy
+import json
+from pathlib import Path
+
+CODE_DIR = Path(__file__).resolve().parents[1]       # ...\minipuffer\minipuffer
+SETTINGS_FILE = CODE_DIR / "settings.json"
+
+COLORS = ("gold", "blue", "pink", "green")
+BRIGHTNESS_LEVELS = (10, 25, 50)
+
+# Seconds between automatic puffs: random within (min, max). None = never.
+AUTO_PUFF = {
+    "off": None,
+    "sometimes": (180, 480),    # every 3-8 min
+    "often": (60, 180),         # every 1-3 min
+}
+
+DEFAULTS = {
+    "com_port": "COM7",
+    "brightness": 25,            # %, keep <= 50 (Rev A screens get hot)
+    "auto_puff": "sometimes",    # off / sometimes / often
+    "color": "gold",             # gold / blue / pink / green
+    "pixel_shift_minutes": 10,   # burn-in guard: nudge the whole picture a few px this often (0 = off)
+}
+
+
+def _validate(s):
+    """Reset bad values instead of crashing."""
+    if not isinstance(s["com_port"], str) or not s["com_port"].strip():
+        s["com_port"] = DEFAULTS["com_port"]
+    try:
+        s["brightness"] = max(0, min(50, int(s["brightness"])))
+    except (TypeError, ValueError):
+        s["brightness"] = DEFAULTS["brightness"]
+    if s["auto_puff"] not in AUTO_PUFF:
+        s["auto_puff"] = DEFAULTS["auto_puff"]
+    if s["color"] not in COLORS:
+        s["color"] = DEFAULTS["color"]
+    try:
+        s["pixel_shift_minutes"] = max(0.0, min(1440.0, float(s["pixel_shift_minutes"])))
+    except (TypeError, ValueError):
+        s["pixel_shift_minutes"] = DEFAULTS["pixel_shift_minutes"]
+    return s
+
+
+def load(path=SETTINGS_FILE):
+    """Defaults with any valid values from settings.json applied."""
+    s = copy.deepcopy(DEFAULTS)
+    try:
+        saved = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return s
+    if isinstance(saved, dict):
+        for key, value in saved.items():
+            if key in s:
+                s[key] = value
+    return _validate(s)
+
+
+def save(settings, path=SETTINGS_FILE):
+    Path(path).write_text(json.dumps(settings, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    # Self-test: ..\..\.venv\Scripts\python.exe -m app.config
+    print(load())

@@ -1,0 +1,6 @@
+settings.json
+logs/
+__pycache__/
+working/
+.superpowers/
+log.log

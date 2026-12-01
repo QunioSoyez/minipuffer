@@ -1,0 +1,156 @@
+"""
+miniPuffer - screen wrapper
+
+Talks to the Turing Smart Screen 3.5" (Rev A) through the upstream
+turing-smart-screen-python driver (never modified). Landscape, 480x320.
+Copied from miniDisplay's app/display.py (stall guard included), minus the gauges.
+
+A full-screen send takes ~1.4 s over the serial link, so the renderer only hands
+us the small rectangles that changed each frame.
+
+Stall guard: the upstream driver opens COM7 with no write timeout, so if the screen
+stops taking data (seen on the Plugable dock) a send waits forever and the screen
+freezes. Every write gets WRITE_TIMEOUT; a stall raises ScreenStalled, which run.py
+catches to close the port, reset the screen and redraw.
+
+Burn-in guard: every `pixel_shift_minutes` the background moves to the next spot in a
+small +/-2 px pattern (shift_due() tells run.py when; the renderer does the moving).
+
+Note: the upstream logger writes log.log to the current folder.
+"""
+
+import sys
+import time
+from pathlib import Path
+
+import serial
+
+CODE_DIR = Path(__file__).resolve().parents[1]                     # ...\minipuffer\minipuffer
+UPSTREAM = CODE_DIR.parents[1] / "turing-smart-screen-python"      # ...\miniDisplay\turing-smart-screen-python
+
+SHIFT_PAD = 2
+SHIFT_PATTERN = [(0, 0), (2, 0), (2, 2), (0, 2), (-2, 2), (-2, 0), (-2, -2), (0, -2), (2, -2)]
+
+WIDTH, HEIGHT = 480, 320
+WRITE_TIMEOUT = 5   # seconds a single serial write may take before we call the screen stalled
+
+
+class ScreenStalled(Exception):
+    """The screen stopped accepting data.
+
+    Deliberately NOT a serial.SerialException: upstream's WriteLine catches those
+    (and swallows timeouts as "Too fast! Slow down!"), so this one gets through to run.py.
+    """
+
+
+def _upstream():
+    if str(UPSTREAM) not in sys.path:
+        sys.path.insert(0, str(UPSTREAM))
+    from library.lcd.lcd_comm_rev_a import LcdCommRevA, Orientation
+    return LcdCommRevA, Orientation
+
+
+def _guarded_write(lcd):
+    """Replacement for lcd.serial_write that can't block forever."""
+    def write(data):
+        ser = lcd.lcd_serial
+        # Reset() and upstream's error handler open a new port object, so check every time
+        if ser.write_timeout != WRITE_TIMEOUT:
+            ser.write_timeout = WRITE_TIMEOUT
+        try:
+            ser.write(data)
+        except serial.SerialTimeoutException:
+            raise ScreenStalled(f"screen did not accept data within {WRITE_TIMEOUT} s") from None
+    return write
+
+
+def port_free(com_port):
+    """True if COM port can be opened right now (False = another app, e.g. miniDisplay, has it)."""
+    try:
+        serial.Serial(com_port).close()
+        return True
+    except serial.SerialException:
+        return False
+
+
+class Screen:
+    def __init__(self, settings):
+        self.settings = settings
+        self.lcd = None
+        self.shift_i = 0
+        self.next_shift = 0.0
+
+    @property
+    def offset(self):
+        return SHIFT_PATTERN[self.shift_i]
+
+    def open(self):
+        LcdCommRevA, Orientation = _upstream()
+        # Upstream expects portrait dimensions; orientation flips it to 480x320
+        self.lcd = LcdCommRevA(com_port=self.settings["com_port"], display_width=320, display_height=480)
+        self.lcd.serial_write = _guarded_write(self.lcd)   # stall guard (see top of file)
+        self.lcd.Reset()              # clears the screen (takes ~5 s)
+        self.lcd.InitializeComm()
+        self.lcd.SetBrightness(level=self.settings["brightness"])
+        self.lcd.SetOrientation(orientation=Orientation.LANDSCAPE)
+        self.next_shift = time.monotonic() + self.settings["pixel_shift_minutes"] * 60
+
+    def shift_due(self):
+        """Step to the next pixel-shift spot if it's time. True = caller must redraw with the new offset."""
+        minutes = self.settings["pixel_shift_minutes"]
+        if minutes <= 0 or time.monotonic() < self.next_shift:
+            return False
+        self.shift_i = (self.shift_i + 1) % len(SHIFT_PATTERN)
+        self.next_shift = time.monotonic() + minutes * 60
+        return True
+
+    def send(self, parts):
+        """parts: [(PIL image, x, y)] from Renderer.frame()."""
+        for img, x, y in parts:
+            self.lcd.DisplayPILImage(img, x, y)
+
+    def set_brightness(self, level):
+        self.lcd.SetBrightness(level=level)
+
+    def off(self):
+        if self.lcd:
+            self.lcd.ScreenOff()
+
+    def close(self):
+        if self.lcd:
+            try:
+                self.lcd.closeSerial()
+            except Exception:
+                pass
+
+
+if __name__ == "__main__":
+    # Hardware self-test: quit miniDisplay first. Slides the deflated fish across the
+    # built-in background for 15 s and prints the frame rate.
+    # Run from C:\01apps\miniDisplay\minipuffer\minipuffer with:  ..\..\.venv\Scripts\python.exe -m app.display
+    from app import config
+    from app.render import Renderer, load_background
+    from app.scene import Scene
+    from app.sprites import FishSprites, ASSETS
+
+    s = config.load()
+    if not port_free(s["com_port"]):
+        sys.exit(f"{s['com_port']} is busy - quit miniDisplay first.")
+    sprites = FishSprites(ASSETS, s["color"])
+    scene = Scene(WIDTH, HEIGHT, sprites.sizes(), sprites.mouth, auto_puff=None)
+    renderer = Renderer(load_background(ASSETS), sprites)
+    scr = Screen(s)
+    print("Opening screen (reset takes ~5 s)...")
+    scr.open()
+    scr.send(renderer.frame(scene))
+    print("Sliding the fish for 15 s...")
+    frames, t0 = 0, time.perf_counter()
+    scene.fish.cx = 60
+    while time.perf_counter() - t0 < 15:
+        scene.fish.cx = 60 + (time.perf_counter() - t0) * 24      # ~360 px in 15 s
+        scr.send(renderer.frame(scene))
+        frames += 1
+    print(f"{frames} frames in 15 s = {frames / 15:.1f} fps")
+    scr.off()
+    scr.close()
+    print("Done.")
