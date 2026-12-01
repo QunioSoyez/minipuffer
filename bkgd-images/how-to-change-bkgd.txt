@@ -1,0 +1,7 @@
+To change the background, place a file named "background.jpg" in /assets/.
+
+To use any of the sample background images provided in this folder, just rename the file and place it in the /assets/ folder.
+
+Once background.jpg has been placed in the /assets/ folder, right click the puffer icon in the tray and click Reload background.
+
+To use your own image, the image should be 480x320 px.
