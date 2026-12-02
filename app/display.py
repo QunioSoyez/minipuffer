@@ -61,7 +61,12 @@ def _guarded_write(lcd):
         try:
             ser.write(data)
         except serial.SerialTimeoutException:
-            raise ScreenStalled(f"screen did not accept data within {WRITE_TIMEOUT} s") from None
+            # diagnostics: CTS = screen says "ready for data" (upstream opens the port with RTS/CTS flow control)
+            try:
+                state = f"cts={ser.cts} dsr={ser.dsr} out_waiting={ser.out_waiting} write_size={len(data)}"
+            except Exception as e:
+                state = f"line state unavailable ({e})"
+            raise ScreenStalled(f"screen did not accept data within {WRITE_TIMEOUT} s [{state}]") from None
     return write
 
 

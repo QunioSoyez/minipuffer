@@ -48,6 +48,10 @@ from app.sprites import FishSprites, ASSETS           # noqa: E402
 from app.tray import Tray              # noqa: E402
 
 FPS = 10
+def log(msg):
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}")
+
+
 RETRY_SECONDS = 5   # wait before reopening the screen after an error (unplugged, port busy)
 MAX_DT = 0.5        # never step the fish more than this at once (e.g. after a slow send)
 
@@ -88,10 +92,10 @@ class App:
             screen.set_brightness(self.settings["brightness"])
         elif kind == "background":
             self.renderer.set_background(self.backgrounds.reset())
-            print("Background reloaded (assets\\background.jpg).")
+            log("Background reloaded (assets\\background.jpg).")
         elif kind == "next_bg":
             self.renderer.set_background(self.backgrounds.next())
-            print("Next background.")
+            log("Next background.")
         elif kind == "rotate_hours":
             self.backgrounds.set_interval(self.settings["rotate_hours"])
 
@@ -99,6 +103,7 @@ class App:
     def loop(self):
         screen = None
         last = time.monotonic()
+        opened_at, frames_ok, sending = time.monotonic(), 0, []
         try:
             while not self.stop.is_set():
                 try:
@@ -106,12 +111,13 @@ class App:
                         if not port_free(self.settings["com_port"]):
                             raise RuntimeError(f"{self.settings['com_port']} busy - quit miniDisplay first "
                                                "(or another app is using the screen)")
-                        print("Opening screen (reset takes ~5 s)...")
+                        log("Opening screen (reset takes ~5 s)...")
                         screen = Screen(self.settings)
                         screen.open()
                         self.renderer.invalidate()
-                        print("Screen ready.")
+                        log("Screen ready.")
                         last = time.monotonic()
+                        opened_at, frames_ok = time.monotonic(), 0
 
                     start = time.monotonic()
                     with self.lock:
@@ -122,17 +128,24 @@ class App:
                         self.renderer.set_shift(*screen.offset)
                     if self.backgrounds.due():
                         self.renderer.set_background(self.backgrounds.next())
-                        print(f"Background rotated ({time.strftime('%H:%M')}).")
+                        log("Background rotated.")
 
                     self.scene.step(min(MAX_DT, start - last))
                     last = start
-                    screen.send(self.renderer.frame(self.scene))
+                    parts = self.renderer.frame(self.scene)
+                    sending = [f"{im.width}x{im.height}@{x},{y}" for im, x, y in parts]   # diagnostics
+                    screen.send(parts)
+                    if parts:
+                        frames_ok += 1
                 # SystemExit too: upstream calls sys.exit() if COM7 can't be reopened after 10 tries
                 except (Exception, SystemExit) as e:
                     if isinstance(e, RuntimeError):
-                        print(f"Screen not available: {e}. Retrying in {RETRY_SECONDS} s.")
+                        log(f"Screen not available: {e}. Retrying in {RETRY_SECONDS} s.")
                     else:
-                        print("Screen error, retrying in a few seconds:")
+                        log("Screen error, retrying in a few seconds:")
+                        if screen is not None and frames_ok:
+                            print(f"  {frames_ok} updates OK over {(time.monotonic() - opened_at) / 60:.1f} min; "
+                                  f"failed while sending: {sending}")
                         traceback.print_exc()
                     if screen is not None:
                         screen.close()
