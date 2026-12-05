@@ -2,16 +2,20 @@
 miniPuffer - system tray icon
 
 Right-click menu: Inflate / Deflate (toggle), Feed, Blow bubbles, Auto-puff, Color, Brightness,
-Rotate backgrounds, Next background, Reload background, Quit. Setting changes are saved to settings.json right away.
+Rotate backgrounds, Next background, Reload background, COM port, Quit. Setting changes are saved to settings.json right away.
 
 The tray runs on the main thread and never touches the screen or the scene itself:
-it calls on_action(kind) and the render loop (which owns COM7) applies it next frame.
+it calls on_action(kind) and the render loop (which owns the COM port) applies it next frame.
 Kinds: "puff", "feed", "bubbles", "auto_puff", "color", "brightness", "rotate_hours",
-"next_bg", "background".
+"next_bg", "background", "com_port".
+
+COM port: lists the serial ports Windows sees right now (the screen shows up as
+"USB Serial Device (COMx)"). The list is rebuilt when you pick a port or click Refresh list.
 """
 
 import pystray
 from PIL import Image
+from serial.tools.list_ports import comports
 
 from app import config
 from app.config import AUTO_PUFF, BRIGHTNESS_LEVELS, COLORS, ROTATE_CHOICES
@@ -60,6 +64,7 @@ class Tray:
                              checked=lambda item, v=h: self.settings["rotate_hours"] == v, radio=True)
             for h in ROTATE_CHOICES
         ])
+        ports = pystray.Menu(self._port_items)     # callable: re-read on every update_menu()
         return pystray.Menu(
             pystray.MenuItem("Inflate / Deflate", self._act("puff"), default=True),
             pystray.MenuItem("Feed", self._act("feed")),
@@ -72,8 +77,36 @@ class Tray:
             pystray.MenuItem("Next background", self._act("next_bg")),
             pystray.MenuItem("Reload background", self._act("background")),
             pystray.Menu.SEPARATOR,
+            pystray.MenuItem(lambda item: f"COM port ({self.settings['com_port']})", ports),
+            pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", self._quit),
         )
+
+    def _port_items(self):
+        """One radio item per serial port, plus the saved port if it's not plugged in, plus Refresh."""
+        try:
+            found = sorted(comports(), key=lambda p: (len(p.device), p.device))   # COM3 before COM10
+        except Exception as e:
+            print(f"Could not list COM ports: {e}")
+            found = []
+        items = []
+        for p in found:
+            desc = p.description or ""
+            label = desc if p.device in desc else f"{p.device} - {desc}".rstrip(" -")
+            items.append(pystray.MenuItem(label, self._set("com_port", p.device),
+                                          checked=lambda item, v=p.device: self.settings["com_port"] == v,
+                                          radio=True))
+        saved = self.settings["com_port"]
+        if saved not in [p.device for p in found]:
+            items.append(pystray.MenuItem(f"{saved} (not found)", None, checked=lambda item: True,
+                                          radio=True, enabled=False))
+        if not found:
+            items.append(pystray.MenuItem("No COM ports found - is the screen plugged in?", None, enabled=False))
+        items += [pystray.Menu.SEPARATOR, pystray.MenuItem("Refresh list", self._refresh_ports)]
+        return items
+
+    def _refresh_ports(self, icon, item):
+        self.icon.update_menu()
 
     def _act(self, kind):
         def action(icon, item):
@@ -121,7 +154,8 @@ if __name__ == "__main__":
     # Run from the code folder with:  ..\..\.venv\Scripts\python.exe -m app.tray
     s = config.load()
     t = Tray(s, on_action=lambda kind: print(f"action: {kind}  auto_puff={s['auto_puff']} color={s['color']} "
-                                             f"brightness={s['brightness']} rotate={s['rotate_hours']} h"),
+                                             f"brightness={s['brightness']} rotate={s['rotate_hours']} h "
+                                             f"port={s['com_port']}"),
              on_quit=lambda: print("quit"))
     print("Tray icon is up (check the hidden icons ^ arrow). Use the menu, then Quit.")
     t.run()
