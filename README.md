@@ -25,7 +25,20 @@
 - 🔆 Brightness control, auto-recovery if the screen is unplugged or stalls
 
 Everything is in the tray menu (right-click the puffer icon):
-**Inflate / Deflate · Feed · Blow bubbles · Auto-puff · Color · Brightness · Rotate backgrounds · Next background · Reload background · Quit**
+**Inflate / Deflate · Feed · Blow bubbles · Auto-puff · Color · Brightness · Rotate backgrounds · Next background · Reload background · COM port · Quit**
+
+## Install (Windows)
+
+1. Download **miniPuffer-Setup-x.y.z.exe** from the [latest release](https://github.com/QunioSoyez/minipuffer/releases/latest).
+2. Run it. Windows may say "Windows protected your PC": click **More info → Run anyway** (the app isn't code-signed).
+   No admin rights needed: it installs to `%LOCALAPPDATA%\Programs\miniPuffer` and adds Start menu / desktop shortcuts
+   (optionally: start at sign-in).
+3. Plug in the screen, start miniPuffer, then right-click the tray puffer → **COM port** → pick the screen
+   (usually "USB Serial Device (COMx)").
+
+To upgrade, run a newer Setup over the old one: settings, logs and a custom `background.jpg` are kept.
+Uninstall from Windows Settings → Apps. The **miniPuffer folder** Start menu entry opens the install folder
+(`bkgd-images\`, `assets\background.jpg`, `logs\`).
 
 ## Hardware
 
@@ -35,11 +48,11 @@ Everything is in the tray menu (right-click the puffer icon):
   A full-screen update takes ~1.4 s, so miniPuffer only sends the small patches that changed (~33 ms for a fish-sized patch), 5 times per second by default.
 - **Known issue:** every so often (minutes to hours) the screen's own controller locks up and stops taking data. Only unplugging it fixes that (restarting the app or the USB device in Windows doesn't). miniPuffer shows a tray notification when it happens and reconnects by itself after you replug.
 
-## Requirements
+## Running from source
 
 - Windows 11, Python 3.10+ (developed on 3.14)
-- [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) cloned next to this project (used unmodified for the Rev A display driver)
-- Python packages in `requirements.txt`: pyserial, Pillow, pystray, pywin32
+- Python packages in `requirements.txt`: pyserial, Pillow, pystray, pywin32, numpy
+- The Rev A screen driver from [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) is vendored (unmodified) in `vendor\turing\`, so no separate clone is needed
 - No admin rights needed
 
 Expected folder layout:
@@ -47,7 +60,6 @@ Expected folder layout:
 ```
 miniDisplay\
 ├── .venv\                          Python virtual environment
-├── turing-smart-screen-python\     upstream driver (git clone)
 └── minipuffer\
     └── minipuffer\                 this repo
 ```
@@ -56,7 +68,6 @@ miniDisplay\
 
 ```powershell
 # from the miniDisplay folder
-git clone https://github.com/mathoudebine/turing-smart-screen-python
 python -m venv .venv
 mkdir minipuffer
 cd minipuffer
@@ -89,7 +100,7 @@ Saved to `settings.json` when you change something in the tray:
 
 | Setting | Default | Notes |
 |---|---|---|
-| `com_port` | `COM7` | the screen's COM port |
+| `com_port` | `COM7` | the screen's COM port: pick it from the tray (**COM port** menu) |
 | `brightness` | `25` | 10 / 25 / 50 % (max 50: these screens get hot) |
 | `auto_puff` | `sometimes` | `off`, `sometimes` (every 3–8 min), `often` (every 1–3 min) |
 | `color` | `gold` | `gold`, `blue`, `pink`, `green` |
@@ -113,6 +124,24 @@ Writes an animated GIF to `..\working\`.
 ..\..\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
+## Building a release
+
+Needs PyInstaller (`..\..\.venv\Scripts\python.exe -m pip install pyinstaller`) and
+[Inno Setup 6](https://jrsoftware.org/isdl.php) (`winget install --id JRSoftware.InnoSetup -e -s winget -i`).
+
+1. Bump `AppVersion` in `installer\minipuffer.iss` (e.g. `1.0.1`).
+2. Build the app (output: `dist\miniPuffer\`):
+   ```powershell
+   ..\..\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean minipuffer.spec
+   ```
+3. Build the installer (output: `installer\Output\miniPuffer-Setup-<version>.exe`):
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\minipuffer.iss
+   ```
+4. Commit and push, then on GitHub: **Releases → Draft a new release**, tag `v<version>`, attach the Setup `.exe`, publish.
+
+`build\`, `dist\` and `installer\Output\` are git-ignored.
+
 ## How it works
 
 | File | What it does |
@@ -126,6 +155,9 @@ Writes an animated GIF to `..\working\`.
 | `app/tray.py` | Tray icon and menu |
 | `run.py` | Starts the render loop (5 updates/s) and the tray |
 | `tools/make_sprites.py` | Cut the sprites out of the original draft art |
+| `vendor/turing/` | Rev A screen driver files copied unmodified from turing-smart-screen-python (GPL-3.0) |
+| `minipuffer.spec` | PyInstaller build recipe (`dist\miniPuffer\miniPuffer.exe`) |
+| `installer/minipuffer.iss` | Inno Setup script (`miniPuffer-Setup-<version>.exe`) |
 
 The fish sprites are plain PNGs (deflated → inflated, facing right), so they can be edited in any pixel-art tool.
 
@@ -133,9 +165,9 @@ The fish sprites are plain PNGs (deflated → inflated, facing right), so they c
 
 [MIT](LICENSE) — covers the code, the fish sprites and the sample background images in this repo.
 
-The display driver it uses, [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python), is a separate project under GPL-3.0 and is not included here.
+The display driver it uses, [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python), is a separate project under GPL-3.0. The few driver files miniPuffer needs are included unmodified in `vendor/turing/` with their [GPL-3.0 license](vendor/turing/LICENSE); the release installer ships that license in `THIRD-PARTY-LICENSES\`.
 
 ## Credits
 
-- Display driver: [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) by mathoudebine (GPL-3.0), not included in this repo.
+- Display driver: [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) by mathoudebine (GPL-3.0), vendored in `vendor/turing/`.
 - Sibling project: miniDisplay, a retro dial-gauge PC stats panel for the same screen.
