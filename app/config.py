@@ -1,16 +1,24 @@
 """
 miniPuffer - settings
 
-Defaults live here. Changes made from the tray are saved to settings.json (next to run.py).
+Defaults live here. Changes made from the tray are saved to settings.json in APP_DIR:
+next to run.py when run from source, next to miniPuffer.exe when installed.
 Anything missing or invalid in settings.json falls back to the default.
 """
 
 import copy
 import json
+import sys
 from pathlib import Path
 
-CODE_DIR = Path(__file__).resolve().parents[1]       # ...\minipuffer\minipuffer
-SETTINGS_FILE = CODE_DIR / "settings.json"
+# The app's own folder (settings.json, logs\, assets\, bkgd-images\ live here).
+# Packaged with PyInstaller, __file__ points inside the bundle, so use the .exe's folder instead.
+if getattr(sys, "frozen", False):
+    APP_DIR = Path(sys.executable).resolve().parent       # ...\miniPuffer (installed)
+else:
+    APP_DIR = Path(__file__).resolve().parents[1]         # ...\minipuffer\minipuffer (source)
+CODE_DIR = APP_DIR                                         # old name, kept for compatibility
+SETTINGS_FILE = APP_DIR / "settings.json"
 
 COLORS = ("gold", "blue", "pink", "green")
 BRIGHTNESS_LEVELS = (10, 25, 50)
