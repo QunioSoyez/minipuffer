@@ -2,7 +2,8 @@
 miniPuffer - screen wrapper
 
 Talks to the Turing Smart Screen 3.5" (Rev A) through the upstream
-turing-smart-screen-python driver (never modified). Landscape, 480x320.
+turing-smart-screen-python driver (never modified), vendored in vendor/turing/
+(see vendor/turing/README.txt). Landscape, 480x320.
 Copied from miniDisplay's app/display.py (stall guard included), minus the gauges.
 
 A full-screen send takes ~1.4 s over the serial link, so the renderer only hands
@@ -27,7 +28,9 @@ from pathlib import Path
 import serial
 
 CODE_DIR = Path(__file__).resolve().parents[1]                     # ...\minipuffer\minipuffer
-UPSTREAM = CODE_DIR.parents[1] / "turing-smart-screen-python"      # ...\miniDisplay\turing-smart-screen-python
+# Driver files copied from turing-smart-screen-python. In the packaged .exe PyInstaller
+# bundles them (pathex in the .spec), so this path is only needed when running from source.
+UPSTREAM = CODE_DIR / "vendor" / "turing"                          # ...\minipuffer\minipuffer\vendor\turing
 
 SHIFT_PAD = 6
 SHIFT_PATTERN = [(0, 0), (6, 0), (6, 6), (0, 6), (-6, 6), (-6, 0), (-6, -6), (0, -6), (6, -6)]
