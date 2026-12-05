@@ -40,14 +40,14 @@ import winerror                        # noqa: E402
 
 from app import config                 # noqa: E402
 from app.config import AUTO_PUFF       # noqa: E402
-from app.display import Screen, port_free, SHIFT_PAD, WIDTH, HEIGHT  # noqa: E402
+from app.display import Screen, port_state, SHIFT_PAD, WIDTH, HEIGHT  # noqa: E402
 from app.backgrounds import Backgrounds                # noqa: E402
 from app.render import Renderer                        # noqa: E402
 from app.scene import Scene            # noqa: E402
 from app.sprites import FishSprites, ASSETS           # noqa: E402
+from app.status import ScreenStatus                    # noqa: E402
 from app.tray import Tray              # noqa: E402
 
-FPS = 10
 def log(msg):
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}")
 
@@ -61,6 +61,8 @@ class App:
         self.settings = config.load()
         self.stop = threading.Event()
         self.pending = []
+        self.status = ScreenStatus()
+        self.on_frozen = lambda frozen: None     # set by main(): tray notification
         self.lock = threading.Lock()
         self.sprites = FishSprites(ASSETS, self.settings["color"])
         self.scene = Scene(WIDTH, HEIGHT, self.sprites.sizes(), self.sprites.mouth,
@@ -104,18 +106,28 @@ class App:
         screen = None
         last = time.monotonic()
         opened_at, frames_ok, sending = time.monotonic(), 0, []
+        opening = False
         try:
             while not self.stop.is_set():
                 try:
                     if screen is None:
-                        if not port_free(self.settings["com_port"]):
+                        state = port_state(self.settings["com_port"])
+                        if state == "busy":
                             raise RuntimeError(f"{self.settings['com_port']} busy - quit miniDisplay first "
                                                "(or another app is using the screen)")
-                        log("Opening screen (reset takes ~5 s)...")
+                        if state == "missing":
+                            raise RuntimeError(f"{self.settings['com_port']} not found - is the screen plugged in?")
+                        if not self.status.frozen:
+                            log("Opening screen (reset takes ~5 s)...")
+                        opening = True
                         screen = Screen(self.settings)
                         screen.open()
+                        opening = False
                         self.renderer.invalidate()
                         log("Screen ready.")
+                        if self.status.ready() == "recovered":
+                            log("Screen is back after being frozen.")
+                            self.on_frozen(False)
                         last = time.monotonic()
                         opened_at, frames_ok = time.monotonic(), 0
 
@@ -139,7 +151,9 @@ class App:
                         frames_ok += 1
                 # SystemExit too: upstream calls sys.exit() if COM7 can't be reopened after 10 tries
                 except (Exception, SystemExit) as e:
-                    if isinstance(e, RuntimeError):
+                    if self.status.frozen:
+                        pass        # already reported; stay quiet until it's replugged
+                    elif isinstance(e, RuntimeError):
                         log(f"Screen not available: {e}. Retrying in {RETRY_SECONDS} s.")
                     else:
                         log("Screen error, retrying in a few seconds:")
@@ -147,13 +161,19 @@ class App:
                             print(f"  {frames_ok} updates OK over {(time.monotonic() - opened_at) / 60:.1f} min; "
                                   f"failed while sending: {sending}")
                         traceback.print_exc()
+                    frames_ok = 0
+                    if self.status.error(e, during_open=opening) == "frozen":
+                        log("Screen is FROZEN (its chip stopped responding). Unplug it and plug it back in; "
+                            "miniPuffer reconnects by itself.")
+                        self.on_frozen(True)
+                    opening = False
                     if screen is not None:
                         screen.close()
                     screen = None
                     self.stop.wait(RETRY_SECONDS)
                     continue
 
-                self.stop.wait(max(0.0, 1 / FPS - (time.monotonic() - start)))
+                self.stop.wait(max(0.0, 1 / self.settings["fps"] - (time.monotonic() - start)))
         finally:
             if screen is not None:
                 try:
@@ -174,6 +194,7 @@ def main():
     app = App()
     worker = threading.Thread(target=app.loop, name="render", daemon=True)
     tray = Tray(app.settings, on_action=app.on_action, on_quit=app.on_quit)
+    app.on_frozen = tray.set_frozen
     worker.start()
     print("miniPuffer running. Use the tray icon (right-click) to feed, puff, bubbles, or Quit.")
     tray.run()              # blocks until Quit

@@ -70,13 +70,20 @@ def _guarded_write(lcd):
     return write
 
 
-def port_free(com_port):
-    """True if COM port can be opened right now (False = another app, e.g. miniDisplay, has it)."""
+def port_state(com_port):
+    """"free", "busy" (another app, e.g. miniDisplay, has it) or "missing" (screen unplugged)."""
     try:
         serial.Serial(com_port).close()
-        return True
-    except serial.SerialException:
-        return False
+        return "free"
+    except serial.SerialException as e:
+        text = str(e).lower()
+        if "access is denied" in text or "permissionerror" in text:
+            return "busy"
+        return "missing"
+
+
+def port_free(com_port):
+    return port_state(com_port) == "free"
 
 
 class Screen:

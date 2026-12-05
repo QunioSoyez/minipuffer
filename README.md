@@ -32,7 +32,8 @@ Everything is in the tray menu (right-click the puffer icon):
 - **Screen:** 3.5" USB-C IPS mini display, 480x320 — [the one I bought on AliExpress](https://www.aliexpress.us/item/3256813179180002.html).
   Sold as "Turmo"; it is a Turing Smart Screen 3.5" (hardware revision A) and shows up in Windows as a USB serial device (e.g. `COM7`).
 - The screen can't run anything by itself: the PC draws every frame and sends it over USB.
-  A full-screen update takes ~1.4 s, so miniPuffer only sends the small patches that changed (~33 ms for a fish-sized patch) and runs at 10 frames per second.
+  A full-screen update takes ~1.4 s, so miniPuffer only sends the small patches that changed (~33 ms for a fish-sized patch), 5 times per second by default.
+- **Known issue:** every so often (minutes to hours) the screen's own controller locks up and stops taking data. Only unplugging it fixes that (restarting the app or the USB device in Windows doesn't). miniPuffer shows a tray notification when it happens and reconnects by itself after you replug.
 
 ## Requirements
 
@@ -93,6 +94,7 @@ Saved to `settings.json` when you change something in the tray:
 | `auto_puff` | `sometimes` | `off`, `sometimes` (every 3–8 min), `often` (every 1–3 min) |
 | `color` | `gold` | `gold`, `blue`, `pink`, `green` |
 | `pixel_shift_minutes` | `10` | burn-in guard: move the picture ±6 px this often, `0` = off |
+| `fps` | `5` | screen updates per second (1–10). Fewer = less data to the screen |
 | `rotate_hours` | `2` | burn-in guard: next background this often (`0`, `1`, `2`, `4`; `0` = off). Cycles through `assets/background.jpg` + `bkgd-images/`, duplicates skipped |
 
 Swim speed, flake and bubble counts and puff timings are constants at the top of `app/scene.py`.
@@ -117,11 +119,12 @@ Writes an animated GIF to `..\working\`.
 |---|---|
 | `app/scene.py` | Moves the fish, flakes and bubbles (no drawing) |
 | `app/render.py` | Keeps the full 480x320 picture and works out which rectangles changed |
+| `app/status.py` | Decides when the screen counts as frozen (for the tray notification) |
 | `app/display.py` | Sends those rectangles to the screen; write timeout + auto-reset if the screen stalls |
 | `app/backgrounds.py` | Background rotation list and timer |
 | `app/sprites.py` | Loads the fish sprites (`assets/fish_0..3.png`), 2x pixel scaling, colour presets |
 | `app/tray.py` | Tray icon and menu |
-| `run.py` | Starts the 10 fps render loop and the tray |
+| `run.py` | Starts the render loop (5 updates/s) and the tray |
 | `tools/make_sprites.py` | Cut the sprites out of the original draft art |
 
 The fish sprites are plain PNGs (deflated → inflated, facing right), so they can be edited in any pixel-art tool.

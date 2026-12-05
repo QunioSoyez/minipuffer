@@ -91,6 +91,19 @@ class Tray:
             self.icon.update_menu()
         return action
 
+    def set_frozen(self, frozen):
+        """Show a notification + hover text when the screen freezes, and when it's back."""
+        try:
+            if frozen:
+                self.icon.title = "miniPuffer - screen frozen: unplug and replug it"
+                self.icon.notify("The screen froze. Unplug it and plug it back in; "
+                                 "miniPuffer reconnects by itself.", "miniPuffer")
+            else:
+                self.icon.title = "miniPuffer"
+                self.icon.notify("Screen is back.", "miniPuffer")
+        except Exception as e:      # a notification must never stop the fish
+            print(f"Tray notification failed: {e}")
+
     def _quit(self, icon, item):
         self.on_quit()
         self.icon.stop()

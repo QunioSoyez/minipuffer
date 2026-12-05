@@ -56,13 +56,15 @@ class Fish:
     def h(self):
         return self.sizes[self.level][1]
 
+    # Snapped to the sprite's 2-px art-pixel grid: keeps the pixel look and means fewer
+    # screen updates (half-pixel moves and tiny bob changes don't trigger a send)
     @property
     def x(self):
-        return int(round(self.cx - self.w / 2))
+        return 2 * int(round((self.cx - self.w / 2) / 2))
 
     @property
     def y(self):
-        return int(round(self.cy + self.bob - self.h / 2))
+        return 2 * int(round((self.cy + self.bob - self.h / 2) / 2))
 
     @property
     def puffed(self):

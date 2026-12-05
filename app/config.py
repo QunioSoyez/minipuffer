@@ -30,6 +30,7 @@ DEFAULTS = {
     "color": "gold",             # gold / blue / pink / green
     "pixel_shift_minutes": 10,   # burn-in guard: nudge the whole picture a few px this often (0 = off)
     "rotate_hours": 2,           # burn-in guard: switch to the next background this often (0 = off)
+    "fps": 5,                    # screen updates per second (1-10). Fewer = less data to the screen
 }
 
 
@@ -49,6 +50,8 @@ def _validate(s):
         s["pixel_shift_minutes"] = max(0.0, min(1440.0, float(s["pixel_shift_minutes"])))
     except (TypeError, ValueError):
         s["pixel_shift_minutes"] = DEFAULTS["pixel_shift_minutes"]
+    if isinstance(s["fps"], bool) or not isinstance(s["fps"], int) or not 1 <= s["fps"] <= 10:
+        s["fps"] = DEFAULTS["fps"]
     if s["rotate_hours"] not in ROTATE_CHOICES or isinstance(s["rotate_hours"], bool):
         s["rotate_hours"] = DEFAULTS["rotate_hours"]
     return s

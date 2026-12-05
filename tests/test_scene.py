@@ -46,6 +46,13 @@ class FishTests(unittest.TestCase):
             prev[:] = [sc.fish.cx, sc.fish.cy]
         run(s, 300, check)
 
+    def test_fish_snaps_to_2px_grid(self):
+        s = make(auto=(5, 10), seed=4)
+        def check(sc):
+            self.assertEqual(sc.fish.x % 2, 0, sc.fish.x)
+            self.assertEqual(sc.fish.y % 2, 0, sc.fish.y)
+        run(s, 60, check)
+
     def test_fish_actually_wanders(self):
         s = make(seed=5)
         xs = []
