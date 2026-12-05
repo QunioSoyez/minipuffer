@@ -15,7 +15,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-CODE_DIR = Path(__file__).resolve().parents[1]
+from app.config import APP_DIR
+
+CODE_DIR = APP_DIR                     # source folder, or the .exe's folder when installed
 ASSETS = CODE_DIR / "assets"
 
 LEVELS = 4

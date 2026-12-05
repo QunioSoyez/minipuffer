@@ -18,7 +18,9 @@ from pathlib import Path
 
 from app.render import default_background, load_picture
 
-CODE_DIR = Path(__file__).resolve().parents[1]
+from app.config import APP_DIR
+
+CODE_DIR = APP_DIR                     # source folder, or the .exe's folder when installed
 ASSETS = CODE_DIR / "assets"
 SAMPLES = CODE_DIR / "bkgd-images"
 EXTS = (".jpg", ".jpeg", ".png")
