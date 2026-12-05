@@ -1,7 +1,9 @@
 # miniPuffer - uses the shared miniDisplay venv (C:\01apps\miniDisplay\.venv), which already has these.
 # To (re)install:  ..\..\.venv\Scripts\python.exe -m pip install -r requirements.txt
-# Also needs the upstream clone: C:\01apps\miniDisplay\turing-smart-screen-python
+# Screen driver files are vendored in vendor\turing\ (no upstream clone needed any more).
+# Building the .exe also needs PyInstaller (not used at runtime):  python -m pip install pyinstaller
 pyserial==3.5
 Pillow==13.0.0
 pystray==0.19.5
 pywin32==312
+numpy==2.5.5
